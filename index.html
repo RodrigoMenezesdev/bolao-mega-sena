@@ -1,4 +1,4 @@
-5<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -203,12 +203,12 @@
   <div class="painel-sorteio">
     <h2>Números Sorteados</h2>
     <div class="inputs-sorteio" id="box-sorteio">
-      <input type="number" min="1" max="60" placeholder="01" disabled>
-      <input type="number" min="1" max="60" placeholder="02" disabled>
-      <input type="number" min="1" max="60" placeholder="03" disabled>
-      <input type="number" min="1" max="60" placeholder="04" disabled>
-      <input type="number" min="1" max="60" placeholder="05" disabled>
-      <input type="number" min="1" max="60" placeholder="06" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="01" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="02" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="03" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="04" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="05" disabled>
+      <input type="text" inputmode="numeric" maxlength="2" placeholder="06" disabled>
     </div>
   </div>
 
@@ -284,7 +284,7 @@
   }
 
   function criarJogoVazio() {
-    return Array(6).fill(null);
+    return { dezenas: Array(6).fill(null) };
   }
 
   function criarParticipanteVazio() {
@@ -292,6 +292,22 @@
       nome: "",
       jogos: Array.from({ length: JOGOS_INICIAIS_POR_JOGADOR }, criarJogoVazio)
     };
+  }
+
+  function extrairDezenasJogo(jogo) {
+    if (Array.isArray(jogo)) {
+      return Array.from({ length: 6 }, (_, dIdx) => jogo[dIdx] ?? null);
+    }
+    if (jogo && Array.isArray(jogo.dezenas)) {
+      return Array.from({ length: 6 }, (_, dIdx) => jogo.dezenas[dIdx] ?? null);
+    }
+    return Array(6).fill(null);
+  }
+
+  function formatarDezenaInput(num) {
+    const n = parseInt(num, 10);
+    if (isNaN(n) || n < 1 || n > 60) return "";
+    return String(n).padStart(2, "0");
   }
 
   function renderizar(dados) {
@@ -304,7 +320,7 @@
 
     const inputsSorteio = document.querySelectorAll("#box-sorteio input");
     inputsSorteio.forEach((inp, idx) => {
-      inp.value = estadoAtual.sorteados[idx] ?? "";
+      inp.value = formatarDezenaInput(estadoAtual.sorteados[idx]);
       inp.disabled = !isAdmin;
     });
 
@@ -318,22 +334,22 @@
       card.className = "card-participante";
       card.dataset.p = pIdx;
 
-      const jogosHTML = jogosDoJogador.map((dezenas, jIdx) => {
-        const seisDezenas = Array.from({ length: 6 }, (_, dIdx) => dezenas?.[dIdx] ?? null);
+      const jogosHTML = jogosDoJogador.map((jogoItem, jIdx) => {
+        const seisDezenas = extrairDezenasJogo(jogoItem);
         return `
           <div class="linha-jogo">
             <small>Jogo ${jIdx + 1}:</small>
             <div class="dezenas">
               ${seisDezenas.map((num, dIdx) => `
                 <input
-                  type="number"
-                  min="1"
-                  max="60"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="2"
                   class="dezena-input"
                   data-p="${pIdx}"
                   data-j="${jIdx}"
                   data-d="${dIdx}"
-                  value="${num ?? ""}"
+                  value="${formatarDezenaInput(num)}"
                   ${!isAdmin ? "disabled" : ""}
                 >
               `).join("")}
@@ -398,19 +414,20 @@
     const participantes = Array.from(document.querySelectorAll(".card-participante")).map((card, pIdx) => {
       const nome = card.querySelector(".nome-participante").value.trim();
       const totalJogosCard = card.querySelectorAll(".linha-jogo").length;
-      const jogos = Array.from({ length: totalJogosCard }, (_, jIdx) =>
-        Array.from(card.querySelectorAll(`.dezena-input[data-p="${pIdx}"][data-j="${jIdx}"]`)).map(inp => {
+      const jogos = Array.from({ length: totalJogosCard }, (_, jIdx) => {
+        const dezenas = Array.from(card.querySelectorAll(`.dezena-input[data-p="${pIdx}"][data-j="${jIdx}"]`)).map(inp => {
           const n = parseInt(inp.value, 10);
           return !isNaN(n) && n >= 1 && n <= 60 ? n : null;
-        })
-      );
+        });
+        return { dezenas };
+      });
       return { nome, jogos };
     });
 
     return { sorteados, participantes };
   }
 
-    async function salvarNoFirebase(mensagemSucesso = "Jogo salvo!") {
+  async function salvarNoFirebase(mensagemSucesso = "Jogo salvo!") {
     if (!isAdmin) return;
     btnSalvar.disabled = true;
     mostrarStatus("Salvando...");
@@ -430,7 +447,6 @@
       btnSalvar.disabled = false;
     }
   }
-
 
   function conferirJogos() {
     const sorteados = Array.from(document.querySelectorAll("#box-sorteio input"))
@@ -463,9 +479,31 @@
     });
   }
 
+  function configurarAutoAvanco(grupoInputs) {
+    const lista = Array.from(grupoInputs);
+    lista.forEach((inp, idx) => {
+      inp.addEventListener("input", () => {
+        const apenasDigitos = inp.value.replace(/\D/g, "").slice(0, 2);
+        inp.value = apenasDigitos;
+
+        conferirJogos();
+
+        if (apenasDigitos.length === 2) {
+          const proximo = lista[idx + 1];
+          if (proximo && !proximo.disabled) {
+            proximo.focus();
+            proximo.select();
+          }
+        }
+      });
+    });
+  }
+
   function anexarEventos() {
-    document.querySelectorAll("#box-sorteio input, .dezena-input").forEach(inp => {
-      inp.addEventListener("input", conferirJogos);
+    configurarAutoAvanco(document.querySelectorAll("#box-sorteio input"));
+
+    document.querySelectorAll(".card-participante").forEach(card => {
+      configurarAutoAvanco(card.querySelectorAll(".dezena-input"));
     });
 
     document.querySelectorAll(".btn-add-jogo").forEach(btn => {
@@ -491,8 +529,8 @@
         const jogador = atual.participantes[pIdx];
         if (!jogador) return;
 
-        const jogoAlvo = jogador.jogos[jIdx] || [];
-        const temNumeroPreenchido = jogoAlvo.some(n => n !== null);
+        const dezenasAlvo = extrairDezenasJogo(jogador.jogos[jIdx]);
+        const temNumeroPreenchido = dezenasAlvo.some(n => n !== null);
 
         if (temNumeroPreenchido) {
           const ok = confirm(`Tem certeza que deseja excluir o Jogo ${jIdx + 1} de ${jogador.nome || `Participante #${pIdx + 1}`}?`);
