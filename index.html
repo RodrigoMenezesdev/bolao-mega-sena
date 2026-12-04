@@ -102,7 +102,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
       gap: 8px;
     }
@@ -123,6 +123,11 @@
       border-color: var(--verde-escuro);
       transform: scale(1.08);
     }
+    .info-jogo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     .placar {
       font-weight: bold;
       font-size: 0.9rem;
@@ -131,6 +136,21 @@
       background: #eee;
     }
     .placar.destaque-premio { background: #ffd700; color: #000; }
+
+    .btn-remover-jogo {
+      background: #fee2e2;
+      color: var(--vermelho);
+      border: 1px solid #fca5a5;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0.85rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
 
     .rodape-card {
       display: flex;
@@ -160,6 +180,7 @@
     .somente-leitura .btn-add,
     .somente-leitura .btn-salvar,
     .somente-leitura .btn-limpar,
+    .somente-leitura .btn-remover-jogo,
     .somente-leitura .rodape-card { display: none; }
   </style>
 </head>
@@ -284,7 +305,17 @@
                 >
               `).join("")}
             </div>
-            <span class="placar">0 acertos</span>
+            <div class="info-jogo">
+              <span class="placar">0 acertos</span>
+              <button
+                type="button"
+                class="btn-remover-jogo"
+                data-p="${pIdx}"
+                data-j="${jIdx}"
+                title="Excluir jogo"
+                aria-label="Excluir jogo ${jIdx + 1}"
+              >✕</button>
+            </div>
           </div>
         `;
       }).join("");
@@ -399,6 +430,33 @@
         if (!jogador || jogador.jogos.length >= LIMITE_JOGOS) return;
 
         jogador.jogos.push(criarJogoVazio());
+        renderizar(atual);
+        await salvarNoFirebase();
+      });
+    });
+
+    document.querySelectorAll(".btn-remover-jogo").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!isAdmin) return;
+        const pIdx = Number(btn.dataset.p);
+        const jIdx = Number(btn.dataset.j);
+        const atual = lerEstadoDaTela();
+        const jogador = atual.participantes[pIdx];
+        if (!jogador) return;
+
+        const jogoAlvo = jogador.jogos[jIdx] || [];
+        const temNumeroPreenchido = jogoAlvo.some(n => n !== null);
+
+        if (temNumeroPreenchido) {
+          const ok = confirm(`Tem certeza que deseja excluir o Jogo ${jIdx + 1} de ${jogador.nome || `Participante #${pIdx + 1}`}?`);
+          if (!ok) return;
+        }
+
+        jogador.jogos.splice(jIdx, 1);
+        if (jogador.jogos.length === 0) {
+          jogador.jogos.push(criarJogoVazio());
+        }
+
         renderizar(atual);
         await salvarNoFirebase();
       });
