@@ -73,7 +73,20 @@
     .btn-salvar { background: #0f766e; color: white; }
     .btn-limpar { background: var(--vermelho); color: white; }
     .btn-admin { background: #1e293b; color: white; }
-    .status-sync { font-size: 0.85rem; color: #475569; font-weight: 600; }
+    .status-sync {
+      font-size: 0.85rem;
+      color: #475569;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .status-sync.salvo {
+      color: var(--verde-escuro);
+      font-weight: 700;
+    }
+    .status-sync.erro {
+      color: var(--vermelho);
+      font-weight: 700;
+    }
 
     .card-participante {
       background: var(--card);
@@ -242,6 +255,8 @@
 
   let isAdmin = false;
   let estadoAtual = { sorteados: Array(6).fill(null), participantes: [] };
+  let timerStatus = null;
+  let ignorarProximoSnapshot = false;
 
   const listaEl = document.getElementById("lista-participantes");
   const btnAdd = document.getElementById("btn-adicionar");
@@ -249,6 +264,24 @@
   const btnLimpar = document.getElementById("btn-limpar");
   const btnAdmin = document.getElementById("btn-admin");
   const statusSync = document.getElementById("status-sync");
+
+  function mostrarStatus(mensagem, tipo = "padrao", duracaoMs = 0) {
+    if (timerStatus) {
+      clearTimeout(timerStatus);
+      timerStatus = null;
+    }
+    statusSync.innerText = mensagem;
+    statusSync.classList.remove("salvo", "erro");
+    if (tipo === "salvo") statusSync.classList.add("salvo");
+    if (tipo === "erro") statusSync.classList.add("erro");
+
+    if (duracaoMs > 0) {
+      timerStatus = setTimeout(() => {
+        statusSync.innerText = "Sincronizado em tempo real";
+        statusSync.classList.remove("salvo", "erro");
+      }, duracaoMs);
+    }
+  }
 
   function criarJogoVazio() {
     return Array(6).fill(null);
@@ -377,12 +410,22 @@
     return { sorteados, participantes };
   }
 
-  async function salvarNoFirebase() {
+  async function salvarNoFirebase(mensagemSucesso = "Jogo salvo!") {
     if (!isAdmin) return;
-    statusSync.innerText = "Salvando...";
-    const payload = lerEstadoDaTela();
-    await setDoc(bolaoRef, payload);
-    statusSync.innerText = "Sincronizado em tempo real";
+    btnSalvar.disabled = true;
+    mostrarStatus("Salvando...");
+    try {
+      const payload = lerEstadoDaTela();
+      ignorarProximoSnapshot = true;
+      await setDoc(bolaoRef, payload);
+      estadoAtual = payload;
+      mostrarStatus(mensagemSucesso, "salvo", 3000);
+    } catch (err) {
+      ignorarProximoSnapshot = false;
+      mostrarStatus("Erro ao salvar no Firebase", "erro", 4000);
+    } finally {
+      btnSalvar.disabled = false;
+    }
   }
 
   function conferirJogos() {
@@ -431,7 +474,7 @@
 
         jogador.jogos.push(criarJogoVazio());
         renderizar(atual);
-        await salvarNoFirebase();
+        await salvarNoFirebase("Jogo adicionado e salvo!");
       });
     });
 
@@ -458,7 +501,7 @@
         }
 
         renderizar(atual);
-        await salvarNoFirebase();
+        await salvarNoFirebase("Jogo excluído e salvo!");
       });
     });
   }
@@ -468,10 +511,10 @@
     const atual = lerEstadoDaTela();
     atual.participantes.push(criarParticipanteVazio());
     renderizar(atual);
-    await salvarNoFirebase();
+    await salvarNoFirebase("Participante adicionado e salvo!");
   });
 
-  btnSalvar.addEventListener("click", salvarNoFirebase);
+  btnSalvar.addEventListener("click", () => salvarNoFirebase("Jogo salvo!"));
 
   btnLimpar.addEventListener("click", async () => {
     if (!isAdmin) return;
@@ -488,7 +531,7 @@
     };
 
     renderizar(novoEstado);
-    await salvarNoFirebase();
+    await salvarNoFirebase("Jogos limpos e salvos!");
   });
 
   btnAdmin.addEventListener("click", () => {
@@ -511,6 +554,11 @@
   });
 
   onSnapshot(bolaoRef, async (snap) => {
+    if (ignorarProximoSnapshot) {
+      ignorarProximoSnapshot = false;
+      return;
+    }
+
     if (!snap.exists()) {
       const iniciais = {
         sorteados: Array(6).fill(null),
@@ -521,9 +569,12 @@
     } else {
       renderizar(snap.data());
     }
-    statusSync.innerText = "Sincronizado em tempo real";
+
+    if (!statusSync.classList.contains("salvo")) {
+      mostrarStatus("Sincronizado em tempo real");
+    }
   }, () => {
-    statusSync.innerText = "Erro de conexão com o Firestore";
+    mostrarStatus("Erro de conexão com o Firestore", "erro");
   });
 </script>
 
