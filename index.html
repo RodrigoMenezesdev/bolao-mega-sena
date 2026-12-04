@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+5<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
@@ -410,7 +410,7 @@
     return { sorteados, participantes };
   }
 
-  async function salvarNoFirebase(mensagemSucesso = "Jogo salvo!") {
+    async function salvarNoFirebase(mensagemSucesso = "Jogo salvo!") {
     if (!isAdmin) return;
     btnSalvar.disabled = true;
     mostrarStatus("Salvando...");
@@ -422,11 +422,15 @@
       mostrarStatus(mensagemSucesso, "salvo", 3000);
     } catch (err) {
       ignorarProximoSnapshot = false;
-      mostrarStatus("Erro ao salvar no Firebase", "erro", 4000);
+      const codigo = err?.code ? `[${err.code}] ` : "";
+      const detalhe = err?.message || "Falha desconhecida ao gravar";
+      console.error("Erro ao salvar no Firebase:", err);
+      mostrarStatus(`Erro ao salvar: ${codigo}${detalhe}`, "erro", 7000);
     } finally {
       btnSalvar.disabled = false;
     }
   }
+
 
   function conferirJogos() {
     const sorteados = Array.from(document.querySelectorAll("#box-sorteio input"))
