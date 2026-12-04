@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bolão Mega-Sena ao Vivo</title>
+  <style>
+    :root {
+      --verde-mega: #209869;
+      --verde-escuro: #156b49;
+      --vermelho: #b91c1c;
+      --fundo: #f4f6f8;
+      --card: #ffffff;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--fundo);
+      margin: 0;
+      padding: 16px;
+      color: #333;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+
+    .painel-sorteio {
+      background: var(--verde-mega);
+      color: white;
+      padding: 20px;
+      border-radius: 12px;
+      position: sticky;
+      top: 10px;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      text-align: center;
+    }
+    .painel-sorteio h2 { margin: 0 0 12px 0; font-size: 1.2rem; }
+    .inputs-sorteio {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .inputs-sorteio input {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: var(--verde-escuro);
+    }
+
+    .barra-topo {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn-add { background: var(--verde-escuro); color: white; }
+    .btn-add:disabled { background: #999; cursor: not-allowed; }
+    .btn-salvar { background: #0f766e; color: white; }
+    .btn-limpar { background: var(--vermelho); color: white; }
+    .btn-admin { background: #1e293b; color: white; }
+    .status-sync { font-size: 0.85rem; color: #475569; font-weight: 600; }
+
+    .card-participante {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .card-header input {
+      font-size: 1.05rem;
+      font-weight: bold;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 6px 10px;
+      width: 75%;
+    }
+    .linha-jogo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .dezenas { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dezena-input {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid #ccc;
+      text-align: center;
+      font-weight: bold;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+    .dezena-input.acertou {
+      background-color: var(--verde-mega);
+      color: white;
+      border-color: var(--verde-escuro);
+      transform: scale(1.08);
+    }
+    .placar {
+      font-weight: bold;
+      font-size: 0.9rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: #eee;
+    }
+    .placar.destaque-premio { background: #ffd700; color: #000; }
+
+    .rodape-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #e5e7eb;
+    }
+    .btn-add-jogo {
+      background: #e6f4ee;
+      color: var(--verde-escuro);
+      border: 1px solid var(--verde-mega);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .btn-add-jogo:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .limite-jogos {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    .somente-leitura .btn-add,
+    .somente-leitura .btn-salvar,
+    .somente-leitura .btn-limpar,
+    .somente-leitura .rodape-card { display: none; }
+  </style>
+</head>
+<body class="somente-leitura">
+
+<div class="container">
+  <div class="painel-sorteio">
+    <h2>Números Sorteados</h2>
+    <div class="inputs-sorteio" id="box-sorteio">
+      <input type="number" min="1" max="60" placeholder="01" disabled>
+      <input type="number" min="1" max="60" placeholder="02" disabled>
+      <input type="number" min="1" max="60" placeholder="03" disabled>
+      <input type="number" min="1" max="60" placeholder="04" disabled>
+      <input type="number" min="1" max="60" placeholder="05" disabled>
+      <input type="number" min="1" max="60" placeholder="06" disabled>
+    </div>
+  </div>
+
+  <div class="barra-topo">
+    <div>
+      <span id="contador-participantes">Participantes: 0 / 50</span> ·
+      <span class="status-sync" id="status-sync">Conectando ao Firebase...</span>
+    </div>
+    <div class="acoes">
+      <button class="btn-add" id="btn-adicionar" disabled>+ Participante</button>
+      <button class="btn-salvar" id="btn-salvar">Salvar no Firebase</button>
+      <button class="btn-limpar" id="btn-limpar">Excluir Jogos</button>
+      <button class="btn-admin" id="btn-admin">Modo Organizador</button>
+    </div>
+  </div>
+
+  <div id="lista-participantes"></div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import {
+    getFirestore, doc, setDoc, onSnapshot
+  } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "SUA_API_KEY",
+    authDomain: "SEU_PROJETO.firebaseapp.com",
+    projectId: "SEU_PROJETO",
+    storageBucket: "SEU_PROJETO.firebasestorage.app",
+    messagingSenderId: "SEU_SENDER_ID",
+    appId: "SEU_APP_ID"
+  };
+
+  const SENHA_ADMIN = "bolao123";
+  const LIMITE_PARTICIPANTES = 50;
+  const LIMITE_JOGOS = 10;
+  const JOGOS_INICIAIS_POR_JOGADOR = 3;
+  const PARTICIPANTES_INICIAIS = 25;
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const bolaoRef = doc(db, "boloes", "mega-sena-atual");
+
+  let isAdmin = false;
+  let estadoAtual = { sorteados: Array(6).fill(null), participantes: [] };
+
+  const listaEl = document.getElementById("lista-participantes");
+  const btnAdd = document.getElementById("btn-adicionar");
+  const btnSalvar = document.getElementById("btn-salvar");
+  const btnLimpar = document.getElementById("btn-limpar");
+  const btnAdmin = document.getElementById("btn-admin");
+  const statusSync = document.getElementById("status-sync");
+
+  function criarJogoVazio() {
+    return Array(6).fill(null);
+  }
+
+  function criarParticipanteVazio() {
+    return {
+      nome: "",
+      jogos: Array.from({ length: JOGOS_INICIAIS_POR_JOGADOR }, criarJogoVazio)
+    };
+  }
+
+  function renderizar(dados) {
+    estadoAtual = {
+      sorteados: Array.isArray(dados.sorteados) && dados.sorteados.length === 6
+        ? dados.sorteados
+        : Array(6).fill(null),
+      participantes: Array.isArray(dados.participantes) ? dados.participantes : []
+    };
+
+    const inputsSorteio = document.querySelectorAll("#box-sorteio input");
+    inputsSorteio.forEach((inp, idx) => {
+      inp.value = estadoAtual.sorteados[idx] ?? "";
+      inp.disabled = !isAdmin;
+    });
+
+    listaEl.innerHTML = "";
+    estadoAtual.participantes.forEach((part, pIdx) => {
+      const jogosDoJogador = Array.isArray(part.jogos) && part.jogos.length > 0
+        ? part.jogos.slice(0, LIMITE_JOGOS)
+        : Array.from({ length: JOGOS_INICIAIS_POR_JOGADOR }, criarJogoVazio);
+
+      const card = document.createElement("div");
+      card.className = "card-participante";
+      card.dataset.p = pIdx;
+
+      const jogosHTML = jogosDoJogador.map((dezenas, jIdx) => {
+        const seisDezenas = Array.from({ length: 6 }, (_, dIdx) => dezenas?.[dIdx] ?? null);
+        return `
+          <div class="linha-jogo">
+            <small>Jogo ${jIdx + 1}:</small>
+            <div class="dezenas">
+              ${seisDezenas.map((num, dIdx) => `
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  class="dezena-input"
+                  data-p="${pIdx}"
+                  data-j="${jIdx}"
+                  data-d="${dIdx}"
+                  value="${num ?? ""}"
+                  ${!isAdmin ? "disabled" : ""}
+                >
+              `).join("")}
+            </div>
+            <span class="placar">0 acertos</span>
+          </div>
+        `;
+      }).join("");
+
+      const atingiuLimiteJogos = jogosDoJogador.length >= LIMITE_JOGOS;
+
+      card.innerHTML = `
+        <div class="card-header">
+          <input
+            type="text"
+            class="nome-participante"
+            data-p="${pIdx}"
+            placeholder="Nome do Participante #${pIdx + 1}"
+            value="${part.nome || ""}"
+            ${!isAdmin ? "disabled" : ""}
+          >
+          <small>#${pIdx + 1}</small>
+        </div>
+        <div class="lista-jogos-jogador">${jogosHTML}</div>
+        <div class="rodape-card">
+          <button
+            type="button"
+            class="btn-add-jogo"
+            data-p="${pIdx}"
+            ${!isAdmin || atingiuLimiteJogos ? "disabled" : ""}
+          >+ Adicionar Jogo</button>
+          <span class="limite-jogos">${jogosDoJogador.length} / ${LIMITE_JOGOS} jogos</span>
+        </div>
+      `;
+      listaEl.appendChild(card);
+    });
+
+    document.getElementById("contador-participantes").innerText =
+      `Participantes: ${estadoAtual.participantes.length} / ${LIMITE_PARTICIPANTES}`;
+    btnAdd.disabled = !isAdmin || estadoAtual.participantes.length >= LIMITE_PARTICIPANTES;
+
+    anexarEventos();
+    conferirJogos();
+  }
+
+  function lerEstadoDaTela() {
+    const sorteados = Array.from(document.querySelectorAll("#box-sorteio input")).map(inp => {
+      const n = parseInt(inp.value, 10);
+      return !isNaN(n) && n >= 1 && n <= 60 ? n : null;
+    });
+
+    const participantes = Array.from(document.querySelectorAll(".card-participante")).map((card, pIdx) => {
+      const nome = card.querySelector(".nome-participante").value.trim();
+      const totalJogosCard = card.querySelectorAll(".linha-jogo").length;
+      const jogos = Array.from({ length: totalJogosCard }, (_, jIdx) =>
+        Array.from(card.querySelectorAll(`.dezena-input[data-p="${pIdx}"][data-j="${jIdx}"]`)).map(inp => {
+          const n = parseInt(inp.value, 10);
+          return !isNaN(n) && n >= 1 && n <= 60 ? n : null;
+        })
+      );
+      return { nome, jogos };
+    });
+
+    return { sorteados, participantes };
+  }
+
+  async function salvarNoFirebase() {
+    if (!isAdmin) return;
+    statusSync.innerText = "Salvando...";
+    const payload = lerEstadoDaTela();
+    await setDoc(bolaoRef, payload);
+    statusSync.innerText = "Sincronizado em tempo real";
+  }
+
+  function conferirJogos() {
+    const sorteados = Array.from(document.querySelectorAll("#box-sorteio input"))
+      .map(inp => parseInt(inp.value, 10))
+      .filter(n => !isNaN(n) && n >= 1 && n <= 60);
+
+    document.querySelectorAll(".linha-jogo").forEach(linha => {
+      const inputsDezenas = linha.querySelectorAll(".dezena-input");
+      const placar = linha.querySelector(".placar");
+      let acertos = 0;
+
+      inputsDezenas.forEach(inp => {
+        const valor = parseInt(inp.value, 10);
+        if (!isNaN(valor) && sorteados.includes(valor)) {
+          inp.classList.add("acertou");
+          acertos++;
+        } else {
+          inp.classList.remove("acertou");
+        }
+      });
+
+      placar.innerText = `${acertos} ${acertos === 1 ? "acerto" : "acertos"}`;
+      placar.classList.remove("destaque-premio");
+      if (acertos >= 4) {
+        placar.classList.add("destaque-premio");
+        if (acertos === 4) placar.innerText += " (Quadra!)";
+        if (acertos === 5) placar.innerText += " (Quina!)";
+        if (acertos === 6) placar.innerText += " (SENA!)";
+      }
+    });
+  }
+
+  function anexarEventos() {
+    document.querySelectorAll("#box-sorteio input, .dezena-input").forEach(inp => {
+      inp.addEventListener("input", conferirJogos);
+    });
+
+    document.querySelectorAll(".btn-add-jogo").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!isAdmin) return;
+        const pIdx = Number(btn.dataset.p);
+        const atual = lerEstadoDaTela();
+        const jogador = atual.participantes[pIdx];
+        if (!jogador || jogador.jogos.length >= LIMITE_JOGOS) return;
+
+        jogador.jogos.push(criarJogoVazio());
+        renderizar(atual);
+        await salvarNoFirebase();
+      });
+    });
+  }
+
+  btnAdd.addEventListener("click", async () => {
+    if (!isAdmin || estadoAtual.participantes.length >= LIMITE_PARTICIPANTES) return;
+    const atual = lerEstadoDaTela();
+    atual.participantes.push(criarParticipanteVazio());
+    renderizar(atual);
+    await salvarNoFirebase();
+  });
+
+  btnSalvar.addEventListener("click", salvarNoFirebase);
+
+  btnLimpar.addEventListener("click", async () => {
+    if (!isAdmin) return;
+    const confirmar = confirm("Deseja excluir todos os jogos e os números sorteados para iniciar uma nova apuração?");
+    if (!confirmar) return;
+
+    const atual = lerEstadoDaTela();
+    const novoEstado = {
+      sorteados: Array(6).fill(null),
+      participantes: atual.participantes.map(part => ({
+        nome: part.nome,
+        jogos: Array.from({ length: JOGOS_INICIAIS_POR_JOGADOR }, criarJogoVazio)
+      }))
+    };
+
+    renderizar(novoEstado);
+    await salvarNoFirebase();
+  });
+
+  btnAdmin.addEventListener("click", () => {
+    if (isAdmin) {
+      isAdmin = false;
+      document.body.classList.add("somente-leitura");
+      btnAdmin.innerText = "Modo Organizador";
+      renderizar(estadoAtual);
+      return;
+    }
+    const digitada = prompt("Digite a senha do organizador:");
+    if (digitada === SENHA_ADMIN) {
+      isAdmin = true;
+      document.body.classList.remove("somente-leitura");
+      btnAdmin.innerText = "Sair do Modo Admin";
+      renderizar(estadoAtual);
+    } else if (digitada !== null) {
+      alert("Senha incorreta.");
+    }
+  });
+
+  onSnapshot(bolaoRef, async (snap) => {
+    if (!snap.exists()) {
+      const iniciais = {
+        sorteados: Array(6).fill(null),
+        participantes: Array.from({ length: PARTICIPANTES_INICIAIS }, criarParticipanteVazio)
+      };
+      await setDoc(bolaoRef, iniciais);
+      renderizar(iniciais);
+    } else {
+      renderizar(snap.data());
+    }
+    statusSync.innerText = "Sincronizado em tempo real";
+  }, () => {
+    statusSync.innerText = "Erro de conexão com o Firestore";
+  });
+</script>
+
+</body>
+</html>
